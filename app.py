@@ -11,6 +11,7 @@ import fcntl
 import analyzer
 import llm_analyzer
 import github_reporter
+import surveillance_service
 
 app = Flask(__name__, static_folder='static', template_folder='templates')
 CORS(app, resources={r"/api/*": {"origins": "*"}}, supports_credentials=False)
@@ -1750,6 +1751,59 @@ def save_github_report():
         })
     except Exception as e:
         logger.error(f"GitHub 리포트 저장 실패: {e}", exc_info=True)
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/surveillance/events', methods=['GET'])
+def get_surveillance_events():
+    """구조화된 사건 후보 목록 반환"""
+    try:
+        status = request.args.get('status')
+        return jsonify(surveillance_service.list_events(status=status))
+    except Exception as e:
+        logger.error(f"사건 목록 조회 실패: {e}", exc_info=True)
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/surveillance/events/analyze', methods=['POST'])
+def analyze_surveillance_events():
+    """최신 분석/LLM 결과에서 사건 후보와 경보를 생성"""
+    try:
+        data = request.get_json() or {}
+        result = surveillance_service.analyze_latest_events(limit=int(data.get('limit', 12)))
+        return jsonify(result)
+    except Exception as e:
+        logger.error(f"사건 후보 생성 실패: {e}", exc_info=True)
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/surveillance/events/<event_id>/feedback', methods=['POST'])
+def feedback_surveillance_event(event_id):
+    """전문가 피드백을 사건 상태에 반영"""
+    try:
+        event = surveillance_service.add_feedback(event_id, request.get_json() or {})
+        if not event:
+            return jsonify({'error': '사건을 찾을 수 없습니다'}), 404
+        return jsonify(event)
+    except Exception as e:
+        logger.error(f"사건 피드백 저장 실패: {e}", exc_info=True)
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/surveillance/alerts', methods=['GET'])
+def get_surveillance_alerts():
+    """경보 기준을 만족하는 사건 목록 반환"""
+    try:
+        return jsonify(surveillance_service.list_alerts())
+    except Exception as e:
+        logger.error(f"경보 목록 조회 실패: {e}", exc_info=True)
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/surveillance/reports/weekly', methods=['POST'])
+def create_weekly_surveillance_report():
+    """현재 사건/경보 상태 기반 주간 보고서 생성"""
+    try:
+        data = request.get_json() or {}
+        report = surveillance_service.build_weekly_report(save=bool(data.get('save', True)))
+        return jsonify(report)
+    except Exception as e:
+        logger.error(f"주간 감시 보고서 생성 실패: {e}", exc_info=True)
         return jsonify({'error': str(e)}), 500
 
 if __name__ == '__main__':
