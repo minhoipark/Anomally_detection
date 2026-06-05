@@ -1,0 +1,31 @@
+# Python dependencies
+.pythonlibs/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# 실험 데이터 (배포 제외)
+data/
+analysis_results/
+llm_sessions/
+llm_analysis_results/
+github_reports/
+attached_assets/
+
+# 로그 파일
+*.log
+
+# 환경 변수
+.env
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
